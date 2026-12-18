@@ -74,3 +74,41 @@ export class NotFoundError extends ApiError {
         this.name = 'NotFoundError';
     }
 }
+
+export interface CdnConfig {
+    imageServers: string[];
+    thumbServers: string[];
+}
+
+export type FavoriteSort = 'favorited' | 'newest' | 'oldest' | 'popular';
+
+export interface FavoriteGalleryItem {
+    id: number;
+    mediaId: string;
+    englishTitle: string;
+    japaneseTitle: string | null;
+    numPages: number;
+    numFavorites: number;
+    tagIds: number[];
+    blacklisted: boolean;
+}
+
+export interface FavoritesPage {
+    items: FavoriteGalleryItem[];
+    page: number;
+    numPages: number;
+    total: number | null;
+    perPage: number;
+}
+
+export interface GetFavoritesOptions {
+    page?: number;
+    sort?: FavoriteSort;
+    q?: string;
+    signal?: AbortSignal;
+}
+
+export interface IterateFavoritesOptions extends Omit<GetFavoritesOptions, 'page'> {
+    startPage?: number;
+    maxPages?: number;
+}

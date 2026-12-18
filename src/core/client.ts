@@ -1,7 +1,12 @@
 import { requestBuffer as defaultRequestBuffer } from './http.ts';
 import type {
+    CdnConfig,
+    FavoriteGalleryItem,
+    FavoritesPage,
     GalleryTitle,
+    GetFavoritesOptions,
     HttpResponse,
+    IterateFavoritesOptions,
     NHentaiClientOptions,
     NormalizedGallery,
     NormalizedImage,
@@ -274,4 +279,145 @@ export class NHentaiClient {
 
         return normalizeGalleryPayload(payload);
     }
+
+    async getCdnConfig(options: { signal?: AbortSignal } = {}): Promise<CdnConfig> {
+        const payload = await this.requestJson('/api/v2/cdn', {
+            signal: options.signal,
+        });
+
+        if (!isRecord(payload)) {
+            throw new ApiError(500, 'Unexpected CDN config response shape');
+        }
+
+        return normalizeCdnConfig(payload);
+    }
+
+    async getFavoritesPage(options: GetFavoritesOptions = {}): Promise<FavoritesPage> {
+        const page = Math.max(1, Math.floor(options.page ?? 1));
+        const query: Record<string, string | undefined> = {
+            page: String(page),
+            sort: options.sort,
+            q: options.q?.trim() || undefined,
+        };
+
+        const payload = await this.requestJson('/api/v2/favorites', {
+            query,
+            signal: options.signal,
+        });
+
+        if (!isRecord(payload)) {
+            throw new ApiError(500, 'Unexpected favorites response shape');
+        }
+
+        const rawItems = Array.isArray(payload.result) ? payload.result : [];
+        const items = rawItems
+            .map(normalizeFavoriteItem)
+            .filter((item): item is FavoriteGalleryItem => item !== null);
+
+        const numPages = Math.max(1, asNumber(payload.num_pages ?? payload.numPages, 1));
+        const perPage = Math.max(
+            1,
+            asNumber(payload.per_page ?? payload.perPage, items.length || 25),
+        );
+        const totalRaw = payload.total;
+        const total = typeof totalRaw === 'number' && Number.isFinite(totalRaw) ? totalRaw : null;
+
+        return {
+            items,
+            page,
+            numPages,
+            total,
+            perPage,
+        };
+    }
+
+    async *iterateFavorites(
+        options: IterateFavoritesOptions = {},
+    ): AsyncGenerator<FavoriteGalleryItem, void, unknown> {
+        let page = Math.max(1, Math.floor(options.startPage ?? 1));
+        const maxPages = options.maxPages !== undefined ? Math.max(0, options.maxPages) : undefined;
+        let fetchedPages = 0;
+
+        while (true) {
+            if (options.signal?.aborted) {
+                throw createAbortError();
+            }
+            if (maxPages !== undefined && fetchedPages >= maxPages) {
+                return;
+            }
+
+            const response = await this.getFavoritesPage({
+                page,
+                sort: options.sort,
+                q: options.q,
+                signal: options.signal,
+            });
+            fetchedPages += 1;
+
+            if (response.items.length === 0) {
+                return;
+            }
+
+            for (const item of response.items) {
+                yield item;
+            }
+
+            if (page >= response.numPages) {
+                return;
+            }
+
+            page += 1;
+        }
+    }
+}
+
+function asStringArray(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    return value
+        .filter((item): item is string => typeof item === 'string')
+        .map((item) => item.trim().replace(/\/+$/, ''))
+        .filter(Boolean);
+}
+
+function asNumberArray(value: unknown): number[] {
+    if (!Array.isArray(value)) return [];
+    return value.filter(
+        (item): item is number => typeof item === 'number' && Number.isFinite(item),
+    );
+}
+
+function normalizeCdnConfig(raw: Record<string, unknown>): CdnConfig {
+    const imageServers = asStringArray(raw.image_servers ?? raw.imageServers);
+    const thumbServers = asStringArray(raw.thumb_servers ?? raw.thumbServers);
+
+    if (imageServers.length === 0 && thumbServers.length === 0) {
+        throw new ApiError(500, 'CDN config response missing server lists');
+    }
+
+    return {
+        imageServers,
+        thumbServers,
+    };
+}
+
+function normalizeFavoriteItem(raw: unknown): FavoriteGalleryItem | null {
+    if (!isRecord(raw)) return null;
+
+    const id = asNumber(raw.id);
+    const mediaId = asString(raw.media_id ?? raw.mediaId);
+    if (!id || !mediaId) return null;
+
+    return {
+        id,
+        mediaId,
+        englishTitle: asString(raw.english_title ?? raw.englishTitle),
+        japaneseTitle:
+            typeof (raw.japanese_title ?? raw.japaneseTitle) === 'string'
+                ? ((raw.japanese_title ?? raw.japaneseTitle) as string)
+                : null,
+        numPages: asNumber(raw.num_pages ?? raw.numPages),
+        numFavorites: asNumber(raw.num_favorites ?? raw.numFavorites),
+        tagIds: asNumberArray(raw.tag_ids ?? raw.tagIds),
+        blacklisted: raw.blacklisted === true,
+    };
 }
