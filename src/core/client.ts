@@ -1,4 +1,4 @@
-import { requestBuffer as defaultRequestBuffer } from './http.js';
+import { requestBuffer as defaultRequestBuffer } from './http.ts';
 import type {
     GalleryTitle,
     HttpResponse,
@@ -6,8 +6,8 @@ import type {
     NormalizedGallery,
     NormalizedImage,
     RequestBufferFn,
-} from './types.js';
-import { ApiError, NotFoundError, UnauthorizedError } from './types.js';
+} from './types.ts';
+import { ApiError, NotFoundError, UnauthorizedError } from './types.ts';
 
 export const DEFAULT_BASE_URL = 'https://nhentai.net';
 export const DEFAULT_USER_AGENT = 'nh-dl/0.1.0 (+https://nhentai.net)';
