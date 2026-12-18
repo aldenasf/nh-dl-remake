@@ -1,21 +1,25 @@
 {
-  "name": "nh-dl-remake",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "12.29.0",
-      "onFail": "download"
+    "name": "nh-dl-remake",
+    "version": "1.0.0",
+    "description": "",
+    "main": "index.js",
+    "scripts": {
+        "test": "echo \"Error: no test specified\" && exit 1"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "devEngines": {
+        "packageManager": {
+            "name": "pnpm",
+            "version": "12.29.0",
+            "onFail": "download"
+        }
+    },
+    "packageManager": "pnpm@12.29.0",
+    "type": "module",
+    "devDependencies": {
+        "@biomejs/biome": "2.6.11",
+        "@types/node": "^26.6.12"
     }
-  },
-  "packageManager": "pnpm@12.29.0",
-  "type": "module"
 }
